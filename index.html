@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Calculadora de estimativa de integração para passagem ao time comercial. Preencha horas por perfil, cenários de prazo e coeficientes para gerar o resumo executivo.">
+<title>Calculadora de Estimativa de Integração</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --red:      #E00337;
+    --orange:   #FE5D26;
+    --black:    #121420;
+    --smoke:    #F6F4F3;
+    --white:    #ffffff;
+    --red-light:    #fce8ed;
+    --orange-light: #fff1eb;
+    --black-80:  rgba(18,20,32,0.80);
+    --black-40:  rgba(18,20,32,0.40);
+    --black-12:  rgba(18,20,32,0.12);
+    --black-06:  rgba(18,20,32,0.06);
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", "Segoe UI Mono", Consolas, monospace;
+  }
+
+  body {
+    font-family: var(--font);
+    background: var(--smoke);
+    color: var(--black);
+    min-height: 100vh;
+    font-size: 13px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app { max-width: 900px; margin: 0 auto; padding: 32px 24px 56px; }
+
+  /* Header */
+  .header { display: flex; align-items: center; gap: 16px; margin-bottom: 36px; padding-bottom: 24px; border-bottom: 2px solid var(--black); }
+  .header-badge { background: var(--red); color: var(--white); font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 1px; padding: 7px 14px; border-radius: 4px; white-space: nowrap; flex-shrink: 0; }
+  .header-text h1 { font-size: 16px; font-weight: 700; color: var(--black); letter-spacing: -0.3px; }
+  .header-text p { font-size: 12px; color: var(--black-40); margin-top: 2px; }
+
+  /* Section */
+  .section { margin-bottom: 28px; }
+  .section-label { font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--black-40); margin-bottom: 12px; display: flex; align-items: center; gap: 10px; }
+  .section-label .num { background: var(--black); color: var(--white); font-family: var(--mono); font-size: 9px; padding: 2px 7px; border-radius: 3px; }
+  .section-label::after { content: ''; flex: 1; height: 1px; background: var(--black-12); }
+
+  /* Fields */
+  .field-group { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+  .field-label { font-size: 11px; font-weight: 600; color: var(--black-80); }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  textarea {
+    width: 100%; background: var(--white); border: 1.5px solid var(--black-12);
+    border-radius: 6px; color: var(--black); font-family: var(--font);
+    font-size: 12px; padding: 8px 10px; outline: none; resize: vertical;
+    transition: border-color 0.15s; min-height: 64px;
+  }
+  textarea:focus { border-color: var(--red); }
+  textarea::placeholder { color: var(--black-40); }
+
+  /* Tabela */
+  .prof-table { width: 100%; border-collapse: collapse; background: var(--white); border-radius: 8px; overflow: hidden; border: 1.5px solid var(--black-12); }
+  .prof-table th { background: var(--black); color: var(--white); font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 10px 14px; text-align: left; }
+  .prof-table td { padding: 7px 12px; border-bottom: 1px solid var(--black-06); vertical-align: middle; }
+  .prof-table tr:last-child td { border-bottom: none; }
+  .prof-table tbody tr:hover td { background: var(--smoke); }
+
+  .prof-name { font-size: 12px; color: var(--black); display: flex; align-items: center; gap: 8px; font-weight: 500; }
+  .prof-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
+
+  input[type="number"] {
+    background: var(--smoke); border: 1.5px solid var(--black-12); border-radius: 5px;
+    color: var(--black); font-family: var(--mono); font-size: 12px; padding: 5px 8px;
+    width: 72px; outline: none; text-align: right; transition: border-color 0.15s;
+  }
+  input[type="number"]:focus { border-color: var(--orange); }
+  input[type="number"]::-webkit-inner-spin-button { opacity: 0.3; }
+
+  .rate-wrap { display: flex; align-items: center; gap: 3px; justify-content: flex-end; }
+  .rate-prefix { font-size: 11px; color: var(--black-40); font-family: var(--mono); }
+  .prof-sub { font-family: var(--mono); font-size: 12px; font-weight: 600; color: var(--orange); text-align: right; }
+
+  .total-row td { background: var(--smoke) !important; border-top: 2px solid var(--black-12) !important; padding: 11px 12px !important; }
+  .total-label { font-size: 11px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: var(--black-80); }
+  .total-hrs { font-family: var(--mono); font-size: 13px; font-weight: 700; color: var(--black); text-align: right; display: block; }
+  .total-base-val { font-family: var(--mono); font-size: 14px; font-weight: 700; color: var(--red); text-align: right; display: block; }
+
+  /* Cenários */
+  .scenarios-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; }
+  .scenario-card { background: var(--white); border: 1.5px solid var(--black-12); border-radius: 8px; overflow: hidden; transition: transform 0.15s, box-shadow 0.15s; }
+  .scenario-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(18,20,32,0.10); }
+  .scenario-card-bar { height: 4px; }
+  .scenario-card.fast   .scenario-card-bar { background: var(--red); }
+  .scenario-card.medium .scenario-card-bar { background: var(--orange); }
+  .scenario-card.calm   .scenario-card-bar { background: var(--black); }
+  .scenario-inner { padding: 14px; }
+  .scenario-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .scenario-emoji { font-size: 18px; }
+  .scenario-title { font-size: 12px; font-weight: 700; color: var(--black); }
+  .scenario-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 11px; }
+  .scenario-key { color: var(--black-40); font-weight: 500; }
+  .scen-input { width: 60px !important; font-size: 11px !important; padding: 3px 6px !important; }
+  .scenario-price { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--black-12); text-align: center; }
+  .scenario-price-label { font-size: 9px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--black-40); font-weight: 700; display: block; margin-bottom: 2px; }
+  .scenario-price-val { font-family: var(--mono); font-size: 16px; font-weight: 700; }
+  .scenario-card.fast   .scenario-price-val { color: var(--red); }
+  .scenario-card.medium .scenario-price-val { color: var(--orange); }
+  .scenario-card.calm   .scenario-price-val { color: var(--black); }
+
+  /* Resumo */
+  .summary-box { background: var(--black); border-radius: 8px; padding: 20px; display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; }
+  .summary-item-label { font-size: 9px; font-weight: 700; letter-spacing: 1.3px; text-transform: uppercase; color: rgba(255,255,255,0.35); margin-bottom: 5px; }
+  .summary-item-val { font-family: var(--mono); font-size: 20px; font-weight: 700; color: var(--white); line-height: 1; }
+  .summary-item-val.accent  { color: var(--orange); }
+  .summary-item-val.min-col { color: #6ee7b7; }
+  .summary-item-val.max-col { color: #fca5a5; }
+  .summary-item-sub { font-size: 10px; color: rgba(255,255,255,0.28); margin-top: 3px; }
+
+  /* Alert */
+  .alert { background: var(--orange-light); border: 1.5px solid rgba(254,93,38,0.20); border-left: 3px solid var(--orange); border-radius: 6px; padding: 9px 12px; font-size: 11px; color: var(--black-80); margin-bottom: 12px; display: flex; align-items: flex-start; gap: 8px; }
+  .alert-icon { flex-shrink: 0; }
+
+  /* Ações */
+  .actions { display: flex; gap: 8px; margin-top: 20px; justify-content: flex-end; flex-wrap: wrap; }
+  .btn { padding: 9px 18px; border-radius: 6px; font-size: 11px; font-family: var(--font); font-weight: 700; letter-spacing: 0.3px; cursor: pointer; border: none; transition: all 0.15s; display: flex; align-items: center; gap: 6px; }
+  .btn-primary { background: var(--red); color: var(--white); }
+  .btn-primary:hover { background: #c20230; }
+  .btn-secondary { background: var(--white); color: var(--black); border: 1.5px solid var(--black-12); }
+  .btn-secondary:hover { border-color: var(--black); }
+  .btn-ghost { background: transparent; color: var(--black-40); border: 1.5px solid var(--black-12); }
+  .btn-ghost:hover { color: var(--black); border-color: var(--black-40); }
+
+  /* Output */
+  .output-panel { margin-top: 16px; background: var(--black); border-radius: 8px; padding: 16px; }
+  .output-panel pre { font-family: var(--mono); font-size: 11px; color: rgba(246,244,243,0.65); white-space: pre-wrap; word-break: break-word; line-height: 1.7; }
+
+  @media (max-width: 680px) {
+    .scenarios-grid { grid-template-columns: 1fr; }
+    .summary-box { grid-template-columns: repeat(2,1fr); }
+    .two-col { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="header-badge">⚡ ESTIMATIVA</div>
+    <div class="header-text">
+      <h1>Calculadora de Integração — Passagem para Comercial</h1>
+      <p>Preencha os campos abaixo. Valores são calculados automaticamente.</p>
+    </div>
+  </div>
+
+  <!-- 01 -->
+  <div class="section">
+    <div class="section-label"><span class="num">01</span> Contexto do Cliente</div>
+    <div class="two-col">
+      <div class="field-group">
+        <label class="field-label">Dores reportadas pelo cliente</label>
+        <textarea id="dores" placeholder="Principais dores e necessidades..." rows="4"></textarea>
+      </div>
+      <div class="field-group">
+        <label class="field-label">Resumo do projeto</label>
+        <textarea id="resumo" placeholder="Objetivo e contexto geral da integração..." rows="4"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- 02 -->
+  <div class="section">
+    <div class="section-label"><span class="num">02</span> Escopo da Integração</div>
+    <div class="two-col">
+      <div class="field-group">
+        <label class="field-label">✅ Incluído no escopo</label>
+        <textarea id="incluido" placeholder="O que está incluído na entrega..." rows="4"></textarea>
+      </div>
+      <div class="field-group">
+        <label class="field-label">❌ Fora do escopo</label>
+        <textarea id="excluido" placeholder="O que não está incluído..." rows="4"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- 03 -->
+  <div class="section">
+    <div class="section-label"><span class="num">03</span> Horas Estimadas por Perfil</div>
+    <div class="alert">
+      <span class="alert-icon">💡</span>
+      Informe as horas e o valor/hora de cada perfil. O subtotal e o total base são calculados automaticamente.
+    </div>
+    <table class="prof-table">
+      <thead>
+        <tr>
+          <th>Profissional</th>
+          <th style="text-align:right">Horas</th>
+          <th style="text-align:right">R$/hora</th>
+          <th style="text-align:right">Subtotal</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><div class="prof-name"><span class="prof-dot" style="background:#E00337"></span>Head de Desenvolvimento</div></td>
+          <td style="text-align:right"><input type="number" id="h-head" value="0" min="0" step="0.5"></td>
+          <td style="text-align:right"><div class="rate-wrap"><span class="rate-prefix">R$</span><input type="number" id="r-head" value="200" min="0" step="10" style="width:82px"></div></td>
+          <td class="prof-sub" id="s-head">R$ 0,00</td>
+        </tr>
+        <tr>
+          <td><div class="prof-name"><span class="prof-dot" style="background:#FE5D26"></span>Dev Júnior</div></td>
+          <td style="text-align:right"><input type="number" id="h-devjr" value="0" min="0" step="0.5"></td>
+          <td style="text-align:right"><div class="rate-wrap"><span class="rate-prefix">R$</span><input type="number" id="r-devjr" value="80" min="0" step="10" style="width:82px"></div></td>
+          <td class="prof-sub" id="s-devjr">R$ 0,00</td>
+        </tr>
+        <tr>
+          <td><div class="prof-name"><span class="prof-dot" style="background:#FE5D26"></span>Dev de Integrações</div></td>
+          <td style="text-align:right"><input type="number" id="h-devint" value="0" min="0" step="0.5"></td>
+          <td style="text-align:right"><div class="rate-wrap"><span class="rate-prefix">R$</span><input type="number" id="r-devint" value="120" min="0" step="10" style="width:82px"></div></td>
+          <td class="prof-sub" id="s-devint">R$ 0,00</td>
+        </tr>
+        <tr>
+          <td><div class="prof-name"><span class="prof-dot" style="background:#E00337"></span>Arquiteto de Soluções</div></td>
+          <td style="text-align:right"><input type="number" id="h-arq" value="0" min="0" step="0.5"></td>
+          <td style="text-align:right"><div class="rate-wrap"><span class="rate-prefix">R$</span><input type="number" id="r-arq" value="250" min="0" step="10" style="width:82px"></div></td>
+          <td class="prof-sub" id="s-arq">R$ 0,00</td>
+        </tr>
+        <tr>
+          <td><div class="prof-name"><span class="prof-dot" style="background:#121420"></span>Gerente de Projeto</div></td>
+          <td style="text-align:right"><input type="number" id="h-gp" value="0" min="0" step="0.5"></td>
+          <td style="text-align:right"><div class="rate-wrap"><span class="rate-prefix">R$</span><input type="number" id="r-gp" value="180" min="0" step="10" style="width:82px"></div></td>
+          <td class="prof-sub" id="s-gp">R$ 0,00</td>
+        </tr>
+        <tr>
+          <td><div class="prof-name"><span class="prof-dot" style="background:#121420"></span>Líder Técnico</div></td>
+          <td style="text-align:right"><input type="number" id="h-tl" value="0" min="0" step="0.5"></td>
+          <td style="text-align:right"><div class="rate-wrap"><span class="rate-prefix">R$</span><input type="number" id="r-tl" value="200" min="0" step="10" style="width:82px"></div></td>
+          <td class="prof-sub" id="s-tl">R$ 0,00</td>
+        </tr>
+        <tr>
+          <td><div class="prof-name"><span class="prof-dot" style="background:#E00337"></span>COO</div></td>
+          <td style="text-align:right"><input type="number" id="h-coo" value="0" min="0" step="0.5"></td>
+          <td style="text-align:right"><div class="rate-wrap"><span class="rate-prefix">R$</span><input type="number" id="r-coo" value="350" min="0" step="10" style="width:82px"></div></td>
+          <td class="prof-sub" id="s-coo">R$ 0,00</td>
+        </tr>
+        <tr>
+          <td><div class="prof-name"><span class="prof-dot" style="background:#FE5D26"></span>QA / Dados</div></td>
+          <td style="text-align:right"><input type="number" id="h-qa" value="0" min="0" step="0.5"></td>
+          <td style="text-align:right"><div class="rate-wrap"><span class="rate-prefix">R$</span><input type="number" id="r-qa" value="100" min="0" step="10" style="width:82px"></div></td>
+          <td class="prof-sub" id="s-qa">R$ 0,00</td>
+        </tr>
+        <tr>
+          <td><div class="prof-name"><span class="prof-dot" style="background:#121420"></span>CS</div></td>
+          <td style="text-align:right"><input type="number" id="h-cs" value="0" min="0" step="0.5"></td>
+          <td style="text-align:right"><div class="rate-wrap"><span class="rate-prefix">R$</span><input type="number" id="r-cs" value="0" min="0" step="10" style="width:82px"></div></td>
+          <td class="prof-sub" id="s-cs">R$ 0,00</td>
+        </tr>
+      </tbody>
+      <tfoot>
+        <tr class="total-row">
+          <td><span class="total-label">Total Base</span></td>
+          <td><span class="total-hrs" id="total-horas">0 h</span></td>
+          <td></td>
+          <td><span class="total-base-val" id="total-base">R$ 0,00</span></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+
+  <!-- 04 -->
+  <div class="section">
+    <div class="section-label"><span class="num">04</span> Riscos e Incertezas</div>
+    <div class="field-group">
+      <label class="field-label">Pontos de atenção</label>
+      <textarea id="riscos" placeholder="Riscos, dependências e incertezas do projeto..." rows="3"></textarea>
+    </div>
+  </div>
+
+  <!-- 05 -->
+  <div class="section">
+    <div class="section-label"><span class="num">05</span> Cronograma e Precificação</div>
+    <div class="alert">
+      <span class="alert-icon">📐</span>
+      <span><strong>Preço Final = Valor Base × Coeficiente.</strong> Ajuste prazos e coeficientes conforme a urgência do cliente.</span>
+    </div>
+    <div class="scenarios-grid">
+
+      <div class="scenario-card fast">
+        <div class="scenario-card-bar"></div>
+        <div class="scenario-inner">
+          <div class="scenario-head"><span class="scenario-emoji">💨</span><span class="scenario-title">É pra já, patrão!</span></div>
+          <div class="scenario-row"><span class="scenario-key">Prazo (dias úteis)</span><input type="number" class="scen-input" id="prazo-fast" value="30" min="1"></div>
+          <div class="scenario-row"><span class="scenario-key">SLA esperado</span><input type="number" class="scen-input" id="sla-fast" value="1" min="1"></div>
+          <div class="scenario-row"><span class="scenario-key">Coeficiente</span><input type="number" class="scen-input" id="coef-fast" value="1.7" min="0.1" step="0.05"></div>
+          <div class="scenario-price"><span class="scenario-price-label">Preço Final</span><span class="scenario-price-val" id="price-fast">R$ 0,00</span></div>
+        </div>
+      </div>
+
+      <div class="scenario-card medium">
+        <div class="scenario-card-bar"></div>
+        <div class="scenario-inner">
+          <div class="scenario-head"><span class="scenario-emoji">🙏🏼</span><span class="scenario-title">Vai na manha, guri</span></div>
+          <div class="scenario-row"><span class="scenario-key">Prazo (dias úteis)</span><input type="number" class="scen-input" id="prazo-medium" value="40" min="1"></div>
+          <div class="scenario-row"><span class="scenario-key">SLA esperado</span><input type="number" class="scen-input" id="sla-medium" value="2" min="1"></div>
+          <div class="scenario-row"><span class="scenario-key">Coeficiente</span><input type="number" class="scen-input" id="coef-medium" value="1.3" min="0.1" step="0.05"></div>
+          <div class="scenario-price"><span class="scenario-price-label">Preço Final</span><span class="scenario-price-val" id="price-medium">R$ 0,00</span></div>
+        </div>
+      </div>
+
+      <div class="scenario-card calm">
+        <div class="scenario-card-bar"></div>
+        <div class="scenario-inner">
+          <div class="scenario-head"><span class="scenario-emoji">✌🏼</span><span class="scenario-title">De boa na lagoa</span></div>
+          <div class="scenario-row"><span class="scenario-key">Prazo (dias úteis)</span><input type="number" class="scen-input" id="prazo-calm" value="50" min="1"></div>
+          <div class="scenario-row"><span class="scenario-key">SLA esperado</span><input type="number" class="scen-input" id="sla-calm" value="2" min="1"></div>
+          <div class="scenario-row"><span class="scenario-key">Coeficiente</span><input type="number" class="scen-input" id="coef-calm" value="1.0" min="0.1" step="0.05"></div>
+          <div class="scenario-price"><span class="scenario-price-label">Preço Final</span><span class="scenario-price-val" id="price-calm">R$ 0,00</span></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 06 -->
+  <div class="section">
+    <div class="section-label"><span class="num">06</span> Resumo Executivo</div>
+    <div class="summary-box">
+      <div>
+        <div class="summary-item-label">Total de Horas</div>
+        <div class="summary-item-val" id="sum-horas">0h</div>
+        <div class="summary-item-sub">estimadas no projeto</div>
+      </div>
+      <div>
+        <div class="summary-item-label">Valor Base</div>
+        <div class="summary-item-val accent" id="sum-base">R$ 0</div>
+        <div class="summary-item-sub">sem coeficiente</div>
+      </div>
+      <div>
+        <div class="summary-item-label">Mínimo — relaxado ✌🏼</div>
+        <div class="summary-item-val min-col" id="sum-min">R$ 0</div>
+        <div class="summary-item-sub" id="sum-min-prazo">— dias úteis</div>
+      </div>
+      <div>
+        <div class="summary-item-label">Máximo — urgente 💨</div>
+        <div class="summary-item-val max-col" id="sum-max">R$ 0</div>
+        <div class="summary-item-sub" id="sum-max-prazo">— dias úteis</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 07 -->
+  <div class="section">
+    <div class="section-label"><span class="num">07</span> Dependências e Próximos Passos</div>
+    <div class="two-col">
+      <div class="field-group">
+        <label class="field-label">Dependências externas</label>
+        <textarea id="dependencias" placeholder="Listar dependências e possíveis impactos..." rows="3"></textarea>
+      </div>
+      <div class="field-group">
+        <label class="field-label">Próximos passos / Referências</label>
+        <textarea id="proximos" placeholder="Observações importantes, links, anexos..." rows="3"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ações -->
+  <div class="actions">
+    <button class="btn btn-ghost" id="btn-reset">🔄 Limpar tudo</button>
+    <button class="btn btn-secondary" id="btn-toggle">📋 Ver resumo em texto</button>
+    <button class="btn btn-primary" id="btn-copy">📤 Copiar resumo</button>
+  </div>
+
+  <div class="output-panel" id="output-panel" style="display:none">
+    <pre id="output-text"></pre>
+  </div>
+
+</div>
+
+<script>
+  const linhas = [
+    { h: 'h-head',  r: 'r-head',  s: 's-head',  label: 'Head de Desenvolvimento' },
+    { h: 'h-devjr', r: 'r-devjr', s: 's-devjr', label: 'Dev Junior' },
+    { h: 'h-devint',r: 'r-devint',s: 's-devint',label: 'Dev de Integracoes' },
+    { h: 'h-arq',   r: 'r-arq',   s: 's-arq',   label: 'Arquiteto de Solucoes' },
+    { h: 'h-gp',    r: 'r-gp',    s: 's-gp',    label: 'Gerente de Projeto' },
+    { h: 'h-tl',    r: 'r-tl',    s: 's-tl',    label: 'Lider Tecnico' },
+    { h: 'h-coo',   r: 'r-coo',   s: 's-coo',   label: 'COO' },
+    { h: 'h-qa',    r: 'r-qa',    s: 's-qa',    label: 'QA / Dados' },
+    { h: 'h-cs',    r: 'r-cs',    s: 's-cs',    label: 'CS' }
+  ];
+
+  function fmt(n) {
+    return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  }
+
+  function fmtShort(n) {
+    if (n >= 1000) return 'R$ ' + (n / 1000).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + 'k';
+    return fmt(n);
+  }
+
+  function gv(id) {
+    const el = document.getElementById(id);
+    return el ? (parseFloat(el.value) || 0) : 0;
+  }
+
+  function gt(id) {
+    const el = document.getElementById(id);
+    return el ? el.value.trim() : '';
+  }
+
+  function st(id, v) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = v;
+  }
+
+  function calcular() {
+    let totalH = 0, totalV = 0;
+
+    for (const p of linhas) {
+      const h = gv(p.h), r = gv(p.r), sub = h * r;
+      totalH += h;
+      totalV += sub;
+      st(p.s, fmt(sub));
+    }
+
+    st('total-horas', totalH + ' h');
+    st('total-base',  fmt(totalV));
+
+    for (const c of ['fast', 'medium', 'calm']) {
+      st('price-' + c, fmt(totalV * gv('coef-' + c)));
+    }
+
+    st('sum-horas', totalH + 'h');
+    st('sum-base',  fmtShort(totalV));
+    st('sum-min',        fmtShort(totalV * gv('coef-calm')));
+    st('sum-min-prazo',  gv('prazo-calm') + ' dias úteis');
+    st('sum-max',        fmtShort(totalV * gv('coef-fast')));
+    st('sum-max-prazo',  gv('prazo-fast') + ' dias úteis');
+  }
+
+  function buildOutput() {
+    const lines = [];
+    lines.push('==========================================');
+    lines.push('  ESTIMATIVA DE INTEGRACAO');
+    lines.push('==========================================');
+    lines.push('');
+
+    if (gt('dores'))  { lines.push('1. DORES DO CLIENTE'); lines.push(gt('dores')); lines.push(''); }
+    if (gt('resumo')) { lines.push('2. RESUMO DO PROJETO'); lines.push(gt('resumo')); lines.push(''); }
+
+    lines.push('3. ESCOPO');
+    if (gt('incluido')) lines.push('  INCLUIDO:\n' + gt('incluido'));
+    if (gt('excluido')) lines.push('  EXCLUIDO:\n' + gt('excluido'));
+    lines.push('');
+
+    lines.push('4. HORAS E VALORES');
+    let tH = 0, tV = 0;
+    for (const p of linhas) {
+      const h = gv(p.h), r = gv(p.r);
+      if (h > 0) {
+        tH += h;
+        tV += h * r;
+        lines.push('  ' + p.label + ' — ' + h + 'h — ' + fmt(h * r));
+      }
+    }
+    lines.push('  TOTAL BASE — ' + tH + 'h — ' + fmt(tV));
+    lines.push('');
+
+    lines.push('5. CRONOGRAMA');
+    const nomes = { fast: 'E pra ja patrao', medium: 'Vai na manha guri', calm: 'De boa na lagoa' };
+    for (const c of ['fast', 'medium', 'calm']) {
+      lines.push('  ' + nomes[c] + ' — ' + gt('prazo-' + c) + 'du — SLA:' + gt('sla-' + c) + 'd — x' + gv('coef-' + c) + ' — ' + fmt(tV * gv('coef-' + c)));
+    }
+    lines.push('');
+
+    if (gt('riscos'))       { lines.push('6. RISCOS'); lines.push(gt('riscos')); lines.push(''); }
+    if (gt('dependencias')) { lines.push('7. DEPENDENCIAS'); lines.push(gt('dependencias')); lines.push(''); }
+    if (gt('proximos'))     { lines.push('8. PROXIMOS PASSOS'); lines.push(gt('proximos')); lines.push(''); }
+
+    lines.push('==========================================');
+    return lines.join('\n');
+  }
+
+  function resetForm() {
+    if (!confirm('Limpar todos os campos?')) return;
+
+    const campos = ['dores', 'resumo', 'incluido', 'excluido', 'riscos', 'dependencias', 'proximos'];
+    for (const campo of campos) {
+      const el = document.getElementById(campo);
+      if (el) el.value = '';
+    }
+
+    const taxas = { head: 200, devjr: 80, devint: 120, arq: 250, gp: 180, tl: 200, coo: 350, qa: 100, cs: 0 };
+    for (const [k, taxa] of Object.entries(taxas)) {
+      const elH = document.getElementById('h-' + k);
+      const elR = document.getElementById('r-' + k);
+      if (elH) elH.value = '0';
+      if (elR) elR.value = taxa;
+    }
+
+    const resets = {
+      'coef-fast': '1.7', 'coef-medium': '1.3', 'coef-calm': '1.0',
+      'prazo-fast': '30', 'prazo-medium': '40', 'prazo-calm': '50',
+      'sla-fast': '1',   'sla-medium': '2',    'sla-calm': '2'
+    };
+    for (const [id, val] of Object.entries(resets)) {
+      const el = document.getElementById(id);
+      if (el) el.value = val;
+    }
+
+    const panel = document.getElementById('output-panel');
+    if (panel) panel.style.display = 'none';
+
+    calcular();
+  }
+
+  function init() {
+    const allIds = [
+      'h-head','r-head','h-devjr','r-devjr','h-devint','r-devint',
+      'h-arq','r-arq','h-gp','r-gp','h-tl','r-tl',
+      'h-coo','r-coo','h-qa','r-qa','h-cs','r-cs',
+      'coef-fast','prazo-fast','sla-fast',
+      'coef-medium','prazo-medium','sla-medium',
+      'coef-calm','prazo-calm','sla-calm'
+    ];
+
+    for (const id of allIds) {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', calcular);
+    }
+
+    document.getElementById('btn-reset').addEventListener('click', resetForm);
+
+    document.getElementById('btn-toggle').addEventListener('click', function() {
+      const panel = document.getElementById('output-panel');
+      const pre   = document.getElementById('output-text');
+      if (!panel || !pre) return;
+      pre.textContent = buildOutput();
+      panel.style.display = (panel.style.display === 'none' || panel.style.display === '') ? 'block' : 'none';
+    });
+
+    document.getElementById('btn-copy').addEventListener('click', function() {
+      const panel = document.getElementById('output-panel');
+      const pre   = document.getElementById('output-text');
+      if (!panel || !pre) return;
+      const text = buildOutput();
+      pre.textContent = text;
+      panel.style.display = 'block';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function() {
+          const btn = document.getElementById('btn-copy');
+          const orig = btn.innerHTML;
+          btn.innerHTML = '✅ Copiado!';
+          setTimeout(function() { btn.innerHTML = orig; }, 1800);
+        });
+      }
+    });
+
+    calcular();
+  }
+
+  // DOM já está pronto pois o script está no final do <body>
+  init();
+</script>
+</body>
+</html>
